@@ -14,7 +14,7 @@ From these it derives the two things the Gillespie algorithm needs:
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -36,6 +36,36 @@ class Reaction:
 
 
 @dataclass
+class Event:
+    """A one-off change during a run.
+
+    trigger == "time":   fires when the clock reaches `threshold`
+                         (written  at time > 20: A = 0).
+    trigger == species:  fires the first time that species' count exceeds
+                         `threshold` (written  at A > 150: k1 = 0).
+    Each assignment sets a species count or a rate constant to a number or to
+    the current value of another name.  Every event fires at most once.
+    """
+    name: str
+    trigger: str
+    threshold: float
+    assignments: List[Tuple[str, Union[float, str]]]
+    line: int
+
+    @property
+    def is_time_event(self) -> bool:
+        return self.trigger == "time"
+
+    def describe(self) -> str:
+        rhs = ", ".join(f"{n} = {v if isinstance(v, str) else _num(v)}" for n, v in self.assignments)
+        return f"at {self.trigger} > {_num(self.threshold)}: {rhs}"
+
+
+def _num(v: float) -> str:
+    return str(int(v)) if float(v).is_integer() else repr(float(v))
+
+
+@dataclass
 class ParseMessage:
     line: int          # 0 means "not tied to one line"
     message: str
@@ -52,6 +82,7 @@ class Model:
     initial: Dict[str, int]
     rates: Dict[str, float]
     warnings: List[ParseMessage] = field(default_factory=list)
+    events: List[Event] = field(default_factory=list)
 
     # ------------------------------------------------------------------ basics
     @property
@@ -181,6 +212,10 @@ class Model:
             lhs = " + ".join((f"{n} " if n > 1 else "") + s for s, n in r.reactants.items()) or "(nothing)"
             rhs = " + ".join((f"{n} " if n > 1 else "") + s for s, n in r.products.items()) or "(nothing)"
             lines.append(f"  {r.name}: {lhs} -> {rhs}    propensity = {self.propensity_formula(j)}")
+        if self.events:
+            lines.append(f"{len(self.events)} events:")
+            for e in self.events:
+                lines.append(f"  {e.name}: {e.describe()}")
         return "\n".join(lines)
 
 
