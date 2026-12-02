@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noisecheck"
+version = "0.1.0"
+description = "A stochastic (Gillespie) simulator for biochemical models, with behavior checks built in"
+authors = [{ name = "Andy Liu" }, { name = "Wenqi Olivia Di" }]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22", "scipy>=1.8", "plotly>=5", "matplotlib>=3.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+validation = ["tellurium"]
+
+[project.scripts]
+noisecheck = "noisecheck.cli:main"
+
+[tool.setuptools]
+packages = ["noisecheck"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
