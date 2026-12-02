@@ -24,3 +24,36 @@ def test_loads_in_tellurium_with_same_propensities():
     r = te.loada(to_antimony(EXAMPLE))
     assert r.getBoundarySpeciesIds() == ["X"]
     assert np.allclose(r.getReactionRates(), EXAMPLE.propensities(EXAMPLE.initial_vector()))
+
+
+EVENT_MODEL_TEXT = ((Path(__file__).parent.parent / "examples" / "assignment_example.txt").read_text()
+                    + "\nat time > 20: A = 0\nat C > 30: k1 = 0, B = 5\n")
+
+
+def test_sbml_is_valid_and_declares_counts():
+    from noisecheck.export_sbml import to_sbml, validate_sbml
+    pytest.importorskip("libsbml")
+    text = to_sbml(load(EVENT_MODEL_TEXT))
+    ok, messages = validate_sbml(text)
+    assert ok, messages
+    assert 'hasOnlySubstanceUnits="true"' in text and 'initialAmount="100"' in text
+    assert 'boundaryCondition="true"' in text and "E1_fired" in text
+
+
+def test_sbml_loads_in_tellurium_with_same_propensities_and_events():
+    from noisecheck.export_sbml import to_sbml
+    te = pytest.importorskip("tellurium")
+    m = load(EVENT_MODEL_TEXT)
+    r = te.loadSBMLModel(to_sbml(m))
+    assert np.allclose(r.getReactionRates(), m.propensities(m.initial_vector()))
+    assert r.getNumEvents() == 2
+    r.integrator = "gillespie"
+    r.integrator.seed = 1
+    out = r.gillespie(0, 40)
+    assert out.shape[0] > 10
+
+
+def test_antimony_with_events_loads_in_tellurium():
+    te = pytest.importorskip("tellurium")
+    r = te.loada(to_antimony(load(EVENT_MODEL_TEXT)))
+    assert r.getNumEvents() == 2

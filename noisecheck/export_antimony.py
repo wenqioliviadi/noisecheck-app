@@ -17,6 +17,12 @@ from __future__ import annotations
 from .model import Model
 
 
+def _fmt(v) -> str:
+    if isinstance(v, str):
+        return v
+    return str(int(v)) if float(v).is_integer() else repr(float(v))
+
+
 def _side(model: Model, side) -> str:
     parts = []
     for s, n in side.items():
@@ -50,5 +56,14 @@ def to_antimony(model: Model, name: str = "noisecheck_model") -> str:
     out.append("  // Rate constants")
     for k, v in model.rates.items():
         out.append(f"  {k} = {v!r};")
+    if model.events:
+        out.append("")
+        out.append("  // Events: each fires at most once, guarded by a flag")
+        for e in model.events:
+            flag = f"{e.name}_fired"
+            rhs = ", ".join(f"{n} = {_fmt(v)}" for n, v in e.assignments)
+            out.append(f"  {flag} = 0;")
+            out.append(f"  {e.name}: at ({e.trigger} > {_fmt(e.threshold)} && {flag} == 0), t0=false: "
+                       f"{rhs}, {flag} = 1;")
     out.append("end")
     return "\n".join(out) + "\n"
